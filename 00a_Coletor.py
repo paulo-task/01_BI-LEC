@@ -71,7 +71,7 @@ def get_nome_arquivo(conf, ext):
         # Ex: Nome_2026_04_04.csv
         return f"{conf['nome_base']}_{ano_mes_dia}{ext}"
 
-# Modo SIMPLES (2 relatórios)
+# Modo SIMPLES (1 relatório)
 RELATORIOS_SIMPLES = {
     "Efetividade de Leitura Faturamento": {
         "pasta_sp": "BI_LEC/01_ELF_Diario",
@@ -79,14 +79,6 @@ RELATORIOS_SIMPLES = {
         "nome_base": "EFL",
         "regra_nome": "data_dia_unico",
         "filtro_grupo_servico": None
-    },
-    "Instalações Não Visitadas (Diário)": {
-        "pasta_sp": "BI_LEC/04_N_Visitado_Diario",
-        "pasta_local": "04_N_Visitado_Diario",
-        "nome_base": "Instalações Não Visitadas",
-        "regra_nome": "data_dia",
-        "filtro_grupo_servico": "vazio",
-        "nome_exibicao": "Instalações Não Visitadas"
     }
 }
 
@@ -149,7 +141,6 @@ PASTAS_LOCAIS = {
     "01_ELF_Diario": r"C:\Users\paulo.janio\ENGELMIG ENERGIA LTDA\LEC ENGELMIG - Workspace\BI_LEC\01_ELF_Diario",
     "02_PDL_Analitico": r"C:\Users\paulo.janio\ENGELMIG ENERGIA LTDA\LEC ENGELMIG - Workspace\BI_LEC\02_PDL_Analitico",
     "03_N_Lib_Fat_Diario": r"C:\Users\paulo.janio\ENGELMIG ENERGIA LTDA\LEC ENGELMIG - Workspace\BI_LEC\03_N_Lib_Fat_Diario",
-    "04_N_Visitado_Diario": r"C:\Users\paulo.janio\ENGELMIG ENERGIA LTDA\LEC ENGELMIG - Workspace\BI_LEC\04_N_Visitado_Diario",
     "05_N_Visitado_Historico": r"C:\Users\paulo.janio\ENGELMIG ENERGIA LTDA\LEC ENGELMIG - Workspace\BI_LEC\05_N_Visitado_Historico",
     "06_Impedimentos": r"C:\Users\paulo.janio\ENGELMIG ENERGIA LTDA\LEC ENGELMIG - Workspace\BI_LEC\06_Impedimentos",
     "07_Entregas": r"C:\Users\paulo.janio\ENGELMIG ENERGIA LTDA\LEC ENGELMIG - Workspace\BI_LEC\07_Entregas",
@@ -350,7 +341,7 @@ def baixar_relatorio(page, linha_alvo, nome_relatorio):
 # =================================================================
 def run(playwright: Playwright, modo="simples") -> None:
     """
-    modo: "simples" (2 relatórios) ou "completo" (6 relatórios)
+    modo: "simples" (1 relatório) ou "completo" (6 relatórios)
     """
     print(f"\n{'='*60}")
     print(f"🚀 INICIANDO COLETOR - MODO: {modo.upper()}")
