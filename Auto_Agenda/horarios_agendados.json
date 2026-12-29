@@ -13,12 +13,13 @@
                 "16:03",
                 "17:03",
                 "18:03",
-                "19:03"
+                "19:03",
+                "20:03"
             ],
             "apenas_dias_uteis": true,
             "ativo": true,
             "ultimo_status": "Sucesso ✅",
-            "ultimo_horario": "18:07:15"
+            "ultimo_horario": "11:07:47"
         },
         "sql": {
             "id": "sql",
@@ -26,20 +27,23 @@
             "icone": "🗄️",
             "script": "A2_Envio_SQL.py",
             "horarios": [
-                "09:05",
-                "11:05",
-                "13:05",
-                "15:05",
-                "16:05",
-                "17:05",
-                "18:05",
-                "19:05",
-                "20:05"
+                "08:56",
+                "10:31",
+                "10:56",
+                "12:56",
+                "14:56",
+                "15:31",
+                "15:56",
+                "16:56",
+                "17:56",
+                "18:56",
+                "19:31",
+                "19:56"
             ],
             "apenas_dias_uteis": true,
             "ativo": true,
             "ultimo_status": "Sucesso ✅",
-            "ultimo_horario": "14:28:59"
+            "ultimo_horario": "10:56:07"
         }
     }
 }

@@ -1,8 +1,11 @@
 import os
 import re
-from datetime import datetime, timedelta
+import shutil
+import tempfile
+from datetime import datetime
 from playwright.sync_api import Playwright, sync_playwright, expect
 from dotenv import load_dotenv
+from openpyxl import load_workbook
 
 # Carrega as variáveis do arquivo .env
 load_dotenv(dotenv_path=".pass")
@@ -21,15 +24,69 @@ def get_headless():
         return True  # GitHub Actions: sem interface gráfica
     return False  # Windows: mostra janela
 
-def get_primeiro_dia_util():
-    # Pega o dia 1 do mês atual
-    data = datetime.now().replace(day=1)
-    # 5 = Sábado, 6 = Domingo. Pula para segunda-feira se necessário.
-    if data.weekday() == 5:
-        data = data + timedelta(days=2)
-    elif data.weekday() == 6:
-        data = data + timedelta(days=1)
-    return data.strftime("%d/%m/%Y")
+def get_periodo_cronograma():
+    caminho = os.getenv(
+        "CRONOGRAMA_2026",
+        r"C:\Users\paulo.janio\OneDrive - ENGELMIG ENERGIA LTDA\BI_LEC_SQL\Z0_Dados\D1_Cronograma\Cronograma_2026_Consolidado.xlsx",
+    )
+    mes_referencia = os.getenv("MES_REFERENCIA") or datetime.now().strftime("%Y-%m")
+
+    caminho_leitura = caminho
+    arquivo_temporario = None
+
+    try:
+        load_workbook(caminho, read_only=True, data_only=True).close()
+    except PermissionError:
+        arquivo_temporario = tempfile.NamedTemporaryFile(
+            suffix=".xlsx", delete=False
+        )
+        arquivo_temporario.close()
+        shutil.copy2(caminho, arquivo_temporario.name)
+        caminho_leitura = arquivo_temporario.name
+
+    try:
+        workbook = load_workbook(caminho_leitura, read_only=True, data_only=True)
+        sheet = workbook["CRONOGRAMA"]
+        cabecalhos = {
+            celula.value: celula.column
+            for celula in sheet[1]
+            if celula.value
+        }
+
+        if "Mes_Referencia" not in cabecalhos or "Dia_Entrega" not in cabecalhos:
+            raise RuntimeError(
+                "A planilha CRONOGRAMA precisa conter Mes_Referencia e Dia_Entrega."
+            )
+
+        coluna_mes = cabecalhos["Mes_Referencia"]
+        coluna_entrega = cabecalhos["Dia_Entrega"]
+        datas_entrega = []
+
+        for linha in range(2, sheet.max_row + 1):
+            valor_mes = sheet.cell(linha, coluna_mes).value
+            if isinstance(valor_mes, datetime):
+                mes_linha = valor_mes.strftime("%Y-%m")
+            else:
+                mes_linha = str(valor_mes).strip()[:7]
+
+            if mes_linha == mes_referencia:
+                valor_entrega = sheet.cell(linha, coluna_entrega).value
+                if isinstance(valor_entrega, datetime):
+                    datas_entrega.append(valor_entrega)
+
+        workbook.close()
+
+        if not datas_entrega:
+            raise RuntimeError(
+                f"Nenhuma data Dia_Entrega encontrada para Mes_Referencia={mes_referencia}."
+            )
+
+        data_inicio = min(datas_entrega)
+        data_fim = max(datas_entrega)
+        return data_inicio.strftime("%d/%m/%Y"), data_fim.strftime("%d/%m/%Y")
+    finally:
+        if arquivo_temporario:
+            os.remove(arquivo_temporario.name)
 
 def run(playwright: Playwright) -> None:
     # Detecta ambiente e configura headless automaticamente
@@ -70,8 +127,7 @@ def run(playwright: Playwright) -> None:
     page.get_by_text("Relatório de Efetividade de").click()
 
     # 3. DATAS DINÂMICAS
-    data_inicio = get_primeiro_dia_util()
-    data_fim = datetime.now().strftime("%d/%m/%Y")
+    data_inicio, data_fim = get_periodo_cronograma()
     
     print(f"📅 Relatório de Efetividade: {data_inicio} até {data_fim}")
 
@@ -105,8 +161,7 @@ def run(playwright: Playwright) -> None:
     print("🏙️ Selecionando Cidades...")
     cidades = [
         "BAURU", "BOTUCATU", "JAU", "MARILIA", "INDAIATUBA", 
-        "JUNDIAI [B]", "ITU", "MAIRINQUE", "SOROCABA [B]",
-        "JUNDIAI [A]", "SALTO [A]", "SOROCABA [A]"
+        "JUNDIAI [B]", "ITU", "MAIRINQUE", "SOROCABA [B]"
     ]
     
     for cid in cidades:

@@ -459,7 +459,11 @@ class CentralAutomacoesApp:
         if not os.path.exists(script_path):
             self._log_msg(f"❌ Script não encontrado: {script_nome}")
             tarefa["ultimo_status"] = "Arquivo não encontrado ❌"
+            tarefa["ultimo_horario"] = datetime.now().strftime("%H:%M:%S")
             salvar_config(self.config)
+            self.executando_tarefa_id = None
+            self.root.after(0, self._atualizar_tela_tarefa)
+            self.root.after(0, lambda: self.btn_exec_agora.config(state="normal"))
             return
 
         icone = tarefa.get("icone", "⚡")
@@ -513,6 +517,9 @@ class CentralAutomacoesApp:
 
         except Exception as e:
             self._log_msg(f"Erro na execução de {nome_curto}: {e}")
+            tarefa["ultimo_status"] = "Falha na execução ❌"
+            tarefa["ultimo_horario"] = datetime.now().strftime("%H:%M:%S")
+            salvar_config(self.config)
         finally:
             self.executando_tarefa_id = None
             self.btn_exec_agora.config(state="normal")

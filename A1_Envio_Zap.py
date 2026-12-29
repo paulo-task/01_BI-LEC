@@ -498,6 +498,15 @@ def capturar_powerbi():
         agora = datetime.now().strftime("%Y_%m_%d_%H-%M")
 
         try:
+            # Desabilita cache do navegador (equivalente a Ctrl+Shift+R) para sempre carregar dados atualizados
+            try:
+                cdp = context.new_cdp_session(page)
+                cdp.send("Network.enable")
+                cdp.send("Network.setCacheDisabled", {"cacheDisabled": True})
+                log("Cache do navegador desabilitado (modo Hard Reload).")
+            except Exception as e:
+                log(f"Aviso ao configurar cacheDisabled: {e}")
+
             log("Acessando Power BI...")
             page.goto(URL_POWERBI, timeout=120000)
             log(f"URL após goto: {page.url[:100]}")
@@ -509,10 +518,9 @@ def capturar_powerbi():
             time.sleep(5)
             limpar_campo_pesquisa(page)
 
-            # Coordenadas exatas do painel Power BI (1920x1080)
-            # Enquadramento exato: elimina menu lateral, barra de ferramentas superior (Assinar/Alertas),
-            # painel direito e rodapé inferior (botões de rádio e barra de status)
-            X1, Y1, X2, Y2 = 285, 127, 1860, 1055
+            # Limites do canvas do relatório no viewport 1920x1080.
+            # Exclui a navegação lateral, a faixa de filtros à direita e o rodapé.
+            X1, Y1, X2, Y2 = 254, 152, 1718, 1027
 
             # PAULISTA
             try:
@@ -735,12 +743,13 @@ def enviar_whatsapp(prints):
             log("   → No PC: python 00z_gerar_sessao_zap.py")
             log("   → Commite whatsapp_session.enc no repositório")
             log("   → Secret WHATSAPP_KEY = conteúdo de whatsapp_key.txt (só se a chave for nova)")
-            return
+            return False
 
     regras = [
         {"arquivo": prints["PAULISTA"],    "grupos": ["Gestão CPFL Paulista _ UEN 175", "Gestão CPFL Paulista"]},
         {"arquivo": prints["PIRATININGA"], "grupos": ["Gestão CPFL Piratininga", "Informativos Administrativo Sorocaba"]},
     ]
+    todos_envios_ok = True
 
     with sync_playwright() as p:
         # Teste prévio de conectividade HTTP com web.whatsapp.com
@@ -845,7 +854,8 @@ def enviar_whatsapp(prints):
             for regra in regras:
                 arquivo = regra["arquivo"]
                 if not arquivo or not os.path.exists(arquivo):
-                    log(f"⚠️  Arquivo não encontrado, pulando")
+                    log(f"❌ Arquivo do relatório não encontrado, envio cancelado para os grupos: {', '.join(regra['grupos'])}")
+                    todos_envios_ok = False
                     continue
                 grupos_alvo = regra["grupos"]
                 # Se for lista de alternativas para o mesmo relatório, tenta até um dar certo ou percorre todos
@@ -863,10 +873,16 @@ def enviar_whatsapp(prints):
                     else:
                         log(f"❌ Falha ao enviar para: {grupo_nome}")
                         time.sleep(3)
+                if "Paulista" in grupos_alvo[0]:
+                    if not enviado_para:
+                        todos_envios_ok = False
+                elif len(enviado_para) != len(grupos_alvo):
+                    todos_envios_ok = False
 
             context.close()
             if browser:
                 browser.close()
+            return todos_envios_ok
         except Exception as e:
             log(f"❌ ERRO WhatsApp: {e}")
             try:
@@ -884,6 +900,7 @@ def enviar_whatsapp(prints):
                     browser.close()
                 except Exception:
                     pass
+            return False
 
 
 def enviar_para_grupo(page, arquivo, grupo_nome):
@@ -1015,14 +1032,16 @@ def main():
     prints = capturar_powerbi()
 
     if prints["PAULISTA"] or prints["PIRATININGA"]:
-        enviar_whatsapp(prints)
+        envio_ok = enviar_whatsapp(prints)
     else:
         log("❌ Nenhum print foi capturado")
+        envio_ok = False
 
     log("\n╔════════════════════════════════════════╗")
     log("║  AUTOMAÇÃO CONCLUÍDA!                  ║")
     log("╚════════════════════════════════════════╝\n")
+    return 0 if envio_ok else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
