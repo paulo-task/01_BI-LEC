@@ -32,7 +32,7 @@ jobs:
       - name: 📦 3. Instalar Bibliotecas
         run: |
           pip install --upgrade pip
-          pip install playwright requests python-dotenv
+          pip install playwright requests python-dotenv openpyxl
           playwright install chromium --with-deps
 
       - name: 🚀 4. [PASSO 1] Executar 02_PDL_Analitico
