@@ -24,18 +24,89 @@ def get_headless():
         return True  # GitHub Actions: sem interface gráfica
     return False  # Windows: mostra janela
 
+def download_cronograma_sharepoint():
+    """Baixa o cronograma do SharePoint Workspace para o runner do GitHub Actions."""
+    import requests
+    from urllib.parse import urlparse
+
+    client_id = os.getenv("SP_CLIENT_ID", "").strip()
+    client_secret = os.getenv("SP_CLIENT_SECRET", "").strip()
+    tenant_id = os.getenv("SP_TENANT_ID", "").strip()
+    site_url = "https://engelmigproject.sharepoint.com/sites/LEC_ENGELMIG"
+
+    if not client_id or not client_secret or not tenant_id:
+        raise RuntimeError(
+            "Credenciais SP_CLIENT_ID, SP_CLIENT_SECRET e SP_TENANT_ID "
+            "não configuradas para baixar o cronograma."
+        )
+
+    token_response = requests.post(
+        f"https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/token",
+        data={
+            "grant_type": "client_credentials",
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "scope": "https://graph.microsoft.com/.default",
+        },
+        timeout=30,
+    )
+    token_response.raise_for_status()
+    token = token_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    parsed = urlparse(site_url)
+    site_response = requests.get(
+        f"https://graph.microsoft.com/v1.0/sites/{parsed.netloc}:/{parsed.path.strip('/')}",
+        headers=headers,
+        timeout=30,
+    )
+    site_response.raise_for_status()
+    site_id = site_response.json()["id"]
+
+    drives_response = requests.get(
+        f"https://graph.microsoft.com/v1.0/sites/{site_id}/drives",
+        headers=headers,
+        timeout=30,
+    )
+    drives_response.raise_for_status()
+    drive_id = next(
+        drive["id"]
+        for drive in drives_response.json().get("value", [])
+        if drive.get("name") == "Workspace"
+    )
+
+    nome_arquivo = "Cronograma_2026_Consolidado.xlsx"
+    download_response = requests.get(
+        f"https://graph.microsoft.com/v1.0/sites/{site_id}/drives/{drive_id}"
+        f"/root:/BI_LEC/00_Cronograma/{nome_arquivo}:/content",
+        headers=headers,
+        timeout=60,
+    )
+    download_response.raise_for_status()
+
+    arquivo_temporario = tempfile.NamedTemporaryFile(
+        suffix=".xlsx", delete=False
+    )
+    arquivo_temporario.write(download_response.content)
+    arquivo_temporario.close()
+    return arquivo_temporario.name
+
 def get_periodo_cronograma():
-    caminho = os.getenv(
-        "CRONOGRAMA_2026",
-        r"C:\Users\paulo.janio\OneDrive - ENGELMIG ENERGIA LTDA\BI_LEC_SQL\Z0_Dados\D1_Cronograma\Cronograma_2026_Consolidado.xlsx",
+    caminho_env = os.getenv("CRONOGRAMA_2026")
+    caminho = caminho_env or (
+        r"C:\Users\paulo.janio\OneDrive - ENGELMIG ENERGIA LTDA\BI_LEC_SQL\Z0_Dados\D1_Cronograma\Cronograma_2026_Consolidado.xlsx"
     )
     mes_referencia = os.getenv("MES_REFERENCIA") or datetime.now().strftime("%Y-%m")
 
     caminho_leitura = caminho
     arquivo_temporario = None
 
+    if is_github_actions():
+        arquivo_temporario = download_cronograma_sharepoint()
+        caminho_leitura = arquivo_temporario
+
     try:
-        load_workbook(caminho, read_only=True, data_only=True).close()
+        load_workbook(caminho_leitura, read_only=True, data_only=True).close()
     except PermissionError:
         arquivo_temporario = tempfile.NamedTemporaryFile(
             suffix=".xlsx", delete=False
@@ -86,7 +157,12 @@ def get_periodo_cronograma():
         return data_inicio.strftime("%d/%m/%Y"), data_fim.strftime("%d/%m/%Y")
     finally:
         if arquivo_temporario:
-            os.remove(arquivo_temporario.name)
+            caminho_temporario = (
+                arquivo_temporario
+                if isinstance(arquivo_temporario, str)
+                else arquivo_temporario.name
+            )
+            os.remove(caminho_temporario)
 
 def run(playwright: Playwright) -> None:
     # Detecta ambiente e configura headless automaticamente
